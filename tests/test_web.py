@@ -1,0 +1,95 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from denonavr_serial.receiver import Receiver, UnsupportedCommand
+from denonavr_serial.web import (ConfigError, DEFAULT_CONFIG, WebRemote,
+                                 parse_config)
+from tests.fake_receiver import FakeReceiver
+
+CONFIG = '''
+[[section]]
+[[section.button]]
+label = "Scene"
+commands = ["PWON", "SIDVD", "MSMOVIE"]
+active = { source = "DVD", surround = "*PL2* C" }
+[[section]]
+type = "volume"
+max = -20
+'''
+
+
+class ConfigTest(unittest.TestCase):
+    def test_default_config_is_valid(self):
+        parse_config(DEFAULT_CONFIG.read_text('utf-8'))
+
+    def test_mistakes(self):
+        button = '[[section]]\n[[section.button]]\nlabel = "x"\n'
+        for text, expected in [
+                ('title = ', 'Invalid'),
+                ('colour = "red"', 'colour'),
+                ('[section]', 'section'),
+                ('[[section]]\ncolumns = "3"', 'columns'),
+                ('[[section]]\ntype = "volume"\nmax = 30', 'max'),
+                (button, 'commands'),
+                (button + 'commands = ["XX1"]', 'XX1'),
+                (button + 'commands = ["MSNOPE"]', 'NOPE'),
+                (button + 'commands = ["SINOPE"]', 'NOPE'),
+                (button + 'commands = ["PWON"]\nspan = 9', 'span'),
+                (button + 'commands = ["PWON"]\nactive = {x = "1"}', 'active')]:
+            with self.subTest(text), self.assertRaisesRegex(ConfigError,
+                                                            expected):
+                parse_config(text)
+
+
+class WebTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = Path(d.name, 'remote.toml')
+        self.path.write_text(CONFIG)
+        self.fake = FakeReceiver()
+        self.receiver = Receiver(self.fake.port)
+        self.receiver.WAKEUP = self.receiver.SETTLE = 0.05
+        self.addCleanup(self.receiver.close)
+        self.web = WebRemote(self.receiver, self.path)
+
+    def call(self, path, **data):
+        data.setdefault('version', self.web.config()['version'])
+        body = json.dumps(data).encode()
+        return json.loads(self.web.handle('POST', path, body)[1])
+
+    def test_press_runs_all_commands(self):
+        self.assertEqual(self.web.state()['active'], [[False], []])
+        s = self.call('/api/press', section=0, button=0)
+        self.assertEqual((s['power'], s['source'], s['surround']),
+                         ('on', 'DVD', 'DOLBY PL2 C'))
+        self.assertEqual(s['active'], [[True], []])
+
+    def test_volume_is_limited(self):
+        self.receiver.command('PWON')
+        self.assertEqual(
+            self.call('/api/volume', section=1, db=10)['volume'], -20)
+
+    def test_bad_requests(self):
+        for data in ({}, {'section': 9}, {'section': -1}, {'section': 'x'},
+                     {'section': 0, 'button': 5}, {'section': 1, 'button': 0},
+                     {'section': 0, 'button': 0, 'version': 'old'}):
+            with self.subTest(data), self.assertRaises(UnsupportedCommand):
+                self.call('/api/press', **data)
+        with self.assertRaises(UnsupportedCommand):
+            self.call('/api/volume', section=1, db='loud')
+
+    def test_reload_keeps_old_layout_on_error(self):
+        old = self.web.config()['version']
+        self.path.write_text('title = ')
+        self.assertEqual(self.web.state()['version'], old)
+        self.assertIn('remote.toml', self.web.state()['error'])
+        self.path.write_text('title = "New"')
+        self.assertEqual(self.web.config()['title'], 'New')
+        self.assertEqual(self.web.state()['error'], '')
+
+
+if __name__ == '__main__':
+    unittest.main()

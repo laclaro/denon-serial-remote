@@ -1,0 +1,223 @@
+"""Web remote: a page whose buttons are defined in a TOML file."""
+
+import fnmatch
+import hashlib
+import json
+import logging
+import re
+import threading
+from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:   # Python < 3.11
+    import tomli as tomllib
+
+from .receiver import (MODE_ALIASES, PL2_MODES, PREFIXES, Receiver,
+                       SURROUND_MODES, USER_MODE, UnsupportedCommand)
+
+log = logging.getLogger(__name__)
+
+HERE = Path(__file__).parent
+DEFAULT_CONFIG = HERE / 'remote.toml'
+STATE_KEYS = {'power', 'source', 'surround', 'mute', 'user'}
+NUMBER = (int, float)
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def _get(table, where, spec):
+    """Check a TOML table against {key: (type, default)}."""
+    unknown = set(table) - set(spec)
+    if unknown:
+        raise ConfigError('{}: unknown setting "{}"'.format(
+            where, sorted(unknown)[0]))
+    result = {}
+    for key, (kind, default) in spec.items():
+        v = table.get(key, default)
+        # bool is an int in Python, but "columns = true" is a mistake
+        if not isinstance(v, kind) or (isinstance(v, bool) and kind != bool):
+            raise ConfigError('{}: "{}" is missing or has the wrong type'
+                              .format(where, key))
+        result[key] = v
+    return result
+
+
+def _check_command(cmd, where):
+    if not isinstance(cmd, str) or not re.fullmatch(r'[\x20-\x7e]{3,40}', cmd):
+        raise ConfigError('{}: invalid command {!r}'.format(where, cmd))
+    prefix, arg = cmd[:2], cmd[2:].strip()
+    if prefix not in PREFIXES:
+        raise ConfigError('{}: unknown command "{}"'.format(where, cmd))
+    if prefix == 'MS' and arg not in {*SURROUND_MODES, *PL2_MODES,
+                                      *MODE_ALIASES} \
+            and not USER_MODE.fullmatch(arg):
+        raise ConfigError('{}: unknown surround mode "{}"'.format(where, arg))
+    if prefix == 'SI':
+        try:
+            Receiver._source(arg)
+        except UnsupportedCommand as e:
+            raise ConfigError('{}: {}'.format(where, e))
+
+
+def parse_config(text):
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(str(e))
+    config = _get(data, 'top level', {'title': (str, 'Denon AVR-3806'),
+                                      'color': (str, '#e0a030'),
+                                      'section': (list, [])})
+    sections = []
+    for i, raw in enumerate(config.pop('section'), 1):
+        where = 'section {}'.format(i)
+        if not isinstance(raw, dict):
+            raise ConfigError(where + ': use [[section]]')
+        kind = raw.get('type', 'buttons')
+        common = {'type': (str, 'buttons'), 'title': (str, '')}
+        if kind == 'volume':
+            s = _get(raw, where, {**common, 'min': (NUMBER, -70),
+                                  'max': (NUMBER, -15), 'step': (NUMBER, 1)})
+            if not -80 <= s['min'] < s['max'] <= 18:
+                raise ConfigError(where + ': needs -80 <= min < max <= 18')
+            if s['step'] < 0.5:
+                raise ConfigError(where + ': step must be at least 0.5')
+        elif kind == 'buttons':
+            s = _get(raw, where, {**common, 'columns': (int, 3),
+                                  'button': (list, [])})
+            if not 1 <= s['columns'] <= 12:
+                raise ConfigError(where + ': columns must be 1 to 12')
+            s['button'] = [_button(b, '{}, button {}'.format(where, n), s)
+                           for n, b in enumerate(s['button'], 1)]
+        else:
+            raise ConfigError('{}: unknown type "{}"'.format(where, kind))
+        sections.append(s)
+    config['sections'] = sections
+    config['version'] = hashlib.sha256(text.encode()).hexdigest()[:12]
+    return config
+
+
+def _button(raw, where, section):
+    if not isinstance(raw, dict):
+        raise ConfigError(where + ': use [[section.button]]')
+    b = _get(raw, where, {'label': (str, None), 'icon': (str, ''),
+                          'commands': (list, None), 'active': (dict, {}),
+                          'color': (str, ''), 'span': (int, 1),
+                          'confirm': (bool, False)})
+    where += ' ("{}")'.format(b['label'])
+    if not b['commands']:
+        raise ConfigError(where + ': commands is empty')
+    for cmd in b['commands']:
+        _check_command(cmd, where)
+    for key, pattern in b['active'].items():
+        if key not in STATE_KEYS or not isinstance(pattern, str):
+            raise ConfigError('{}: "active" takes {} with a text value'.format(
+                where, ', '.join(sorted(STATE_KEYS))))
+    if not 1 <= b['span'] <= section['columns']:
+        raise ConfigError(where + ': span must fit into columns')
+    return b
+
+
+class WebRemote:
+    def __init__(self, receiver, path=DEFAULT_CONFIG):
+        self.receiver = receiver
+        self.path = Path(path)
+        self.error = ''
+        self._lock = threading.Lock()
+        self._text = self.path.read_text('utf-8')
+        self._config = parse_config(self._text)
+
+    def config(self):
+        """Return the config, reloaded if the file changed."""
+        with self._lock:
+            try:
+                text = self.path.read_text('utf-8')
+                if text != self._text:
+                    self._text = text
+                    self.error = ''
+                    self._config = parse_config(text)
+                    log.info('reloaded %s', self.path)
+            except (OSError, ValueError) as e:
+                error = '{}: {}'.format(self.path.name, e)
+                if error != self.error:
+                    log.error('%s', error)
+                self.error = error
+            return self._config
+
+    def handle(self, method, path, body):
+        """Return (content type, bytes), or None if the path isn't ours."""
+        if (method, path) == ('GET', '/'):
+            return 'text/html', (HERE / 'remote.html').read_bytes()
+        if (method, path) == ('GET', '/api/config'):
+            return self._json(self.config())
+        if (method, path) == ('GET', '/api/state'):
+            return self._json(self.state())
+        if (method, path) == ('POST', '/api/press'):
+            self.press(self._body(body))
+            return self._json(self.state())
+        if (method, path) == ('POST', '/api/volume'):
+            self.volume(self._body(body))
+            return self._json(self.state())
+        return None
+
+    @staticmethod
+    def _json(data):
+        return 'application/json', json.dumps(data).encode()
+
+    def _body(self, body):
+        """Return (request, the section it refers to)."""
+        config = self.config()
+        try:
+            request = json.loads(body)
+            if request['version'] != config['version']:
+                raise UnsupportedCommand('The layout has changed, try again')
+            index = request['section']
+            if index < 0:
+                raise IndexError
+            return request, config['sections'][index]
+        except (ValueError, KeyError, IndexError, TypeError) as e:
+            if isinstance(e, UnsupportedCommand):
+                raise
+            raise UnsupportedCommand('malformed request')
+
+    def press(self, parsed):
+        request, section = parsed
+        try:
+            index = request['button']
+            if index < 0:
+                raise IndexError
+            button = section['button'][index]
+        except (KeyError, IndexError, TypeError):
+            raise UnsupportedCommand('no such button')
+        for cmd in button['commands']:
+            self.receiver.command(cmd)
+
+    def volume(self, parsed):
+        request, section = parsed
+        db = request.get('db')
+        if section['type'] != 'volume' or type(db) not in NUMBER:
+            raise UnsupportedCommand('malformed request')
+        self.receiver.set_volume(1, max(section['min'],
+                                        min(section['max'], db)))
+
+    def state(self):
+        config = self.config()
+        s = self.receiver.state()
+        main = s['zones'][1]
+        now = {'power': 'on' if main['power'] else 'standby',
+               'source': main['source'], 'surround': s['surround'], 'user': s['user'],
+               'mute': 'on' if main['mute'] else 'off'}
+
+        def active(button):
+            rules = button['active']
+            if not rules or (not main['power'] and set(rules) != {'power'}):
+                return False
+            return all(fnmatch.fnmatchcase(now[k].upper(), v.upper())
+                       for k, v in rules.items())
+
+        return {**now, 'volume': main['volume'], 'version': config['version'],
+                'error': self.error,
+                'active': [[active(b) for b in sec.get('button', [])]
+                           for sec in config['sections']]}

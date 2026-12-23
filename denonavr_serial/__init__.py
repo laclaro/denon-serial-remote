@@ -1,8 +1,7 @@
-#!/usr/bin/env python3.4
+#!/usr/bin/env python
 
 import serial
 from datetime import datetime
-
 
 DENON_SOURCE_PHONO = "PHONO"
 DENON_SOURCE_CD = "CD"
@@ -18,10 +17,23 @@ DENON_SOURCE_VAUX = "V.AUX"
 DENON_SOURCE_CDR_TAPE1 = "CDR/TAPE1"
 DENON_SOURCE_MD_TAPE2 = "MD/TAPE2"
 
+# Surround modes (MS command)
+DENON_MODE_DIRECT = "DIRECT"
+DENON_MODE_PURE_DIRECT = "PURE DIRECT"
+DENON_MODE_STEREO = "STEREO"
+DENON_MODE_DOLBY_PL2 = "DOLBY PL2"
+DENON_MODE_DOLBY_PL2X = "DOLBY PL2X"
+DENON_MODE_7CH_STEREO = "7CH STEREO"
+
+# Pro Logic II sub-modes (PSMODE: command)
+DENON_PL2_CINEMA = "CINEMA"
+DENON_PL2_MUSIC = "MUSIC"
+DENON_PL2_PRO_LOGIC = "PRO LOGIC"
+
 
 class Denon(object):
     def __init__(self, port, sources=[], zones=[]):
-        self.serial = serial.Serial(port=port, baudrate=9600)
+        self.serial = serial.Serial(port=port, baudrate=9600, parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE, bytesize=serial.EIGHTBITS)
         self.main = DenonMain(self)
         self.zone = [DenonZone(self, zone) for zone in zones]
         self.sources = sources
@@ -141,6 +153,23 @@ class DenonMain(object):
         source = source[2:]
         assert source in self.denon.sources
         return source
+
+    def set_surround_mode(self, mode, pl2_mode=None):
+        """Set the surround mode (e.g. DENON_MODE_DOLBY_PL2) and optionally
+        the Pro Logic II sub-mode (e.g. DENON_PL2_CINEMA)."""
+        self.denon._command('MS' + mode, lines=2, timeout=1.0)
+        if pl2_mode is not None:
+            self.denon._command('PSMODE:' + pl2_mode, lines=1, timeout=1.0)
+
+    def get_surround_mode(self):
+        resp = self.denon._query('MS?', timeout=1.0)
+        return resp[2:] if resp.startswith('MS') else resp
+
+    def get_pl2_mode(self):
+        for line in self.denon._command('PSMODE: ?', lines=1, timeout=1.0):
+            if line.startswith('PSMODE:'):
+                return line[len('PSMODE:'):]
+        return None
 
 
 class DenonZone(object):

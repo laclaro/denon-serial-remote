@@ -22,6 +22,9 @@ setup(
     ],
     keywords='denon stereo receiver avr serial rs232',
     packages=['denonavr_serial'],
-    install_requires=[],
+    package_data={'denonavr_serial': ['remote.html', 'remote.toml']},
+    # keep in sync with requirements.txt
+    install_requires=['pyserial>=3.5',
+                      'tomli>=2.0,<3; python_version < "3.11"'],
     entry_points={}
 )
