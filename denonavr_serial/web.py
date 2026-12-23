@@ -104,12 +104,15 @@ def _button(raw, where, section):
         raise ConfigError(where + ': use [[section.button]]')
     b = _get(raw, where, {'label': (str, None), 'icon': (str, ''),
                           'commands': (list, None), 'active': (dict, {}),
+                          'commands_active': (list, []),
                           'color': (str, ''), 'span': (int, 1),
                           'confirm': (bool, False)})
     where += ' ("{}")'.format(b['label'])
     if not b['commands']:
         raise ConfigError(where + ': commands is empty')
-    for cmd in b['commands']:
+    if b['commands_active'] and not b['active']:
+        raise ConfigError(where + ': commands_active needs "active"')
+    for cmd in b['commands'] + b['commands_active']:
         _check_command(cmd, where)
     for key, pattern in b['active'].items():
         if key not in STATE_KEYS or not isinstance(pattern, str):
@@ -191,7 +194,10 @@ class WebRemote:
             button = section['button'][index]
         except (KeyError, IndexError, TypeError):
             raise UnsupportedCommand('no such button')
-        for cmd in button['commands']:
+        # The page says whether the button was highlighted. Going by what the
+        # user saw, a double tap or an outdated page can't do the opposite.
+        toggle = request.get('active') is True and button['commands_active']
+        for cmd in toggle or button['commands']:
             self.receiver.command(cmd)
 
     def volume(self, parsed):

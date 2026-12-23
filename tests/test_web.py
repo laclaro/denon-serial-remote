@@ -36,6 +36,8 @@ class ConfigTest(unittest.TestCase):
                 (button + 'commands = ["XX1"]', 'XX1'),
                 (button + 'commands = ["MSNOPE"]', 'NOPE'),
                 (button + 'commands = ["SINOPE"]', 'NOPE'),
+                (button + 'commands = ["PWON"]\ncommands_active = ["PWON"]',
+                 'active'),
                 (button + 'commands = ["PWON"]\nspan = 9', 'span'),
                 (button + 'commands = ["PWON"]\nactive = {x = "1"}', 'active')]:
             with self.subTest(text), self.assertRaisesRegex(ConfigError,
@@ -66,6 +68,22 @@ class WebTest(unittest.TestCase):
         self.assertEqual((s['power'], s['source'], s['surround']),
                          ('on', 'DVD', 'DOLBY PL2 C'))
         self.assertEqual(s['active'], [[True], []])
+
+    def test_toggle(self):
+        self.path.write_text('''
+[[section]]
+[[section.button]]
+label = "Mute"
+commands = ["MUON"]
+active = { mute = "on" }
+commands_active = ["MUOFF"]
+''')
+        self.receiver.command('PWON')
+        for shown, mute in [(False, 'on'), (False, 'on'),   # double tap
+                            (True, 'off'), (True, 'off'), (False, 'on')]:
+            s = self.call('/api/press', section=0, button=0, active=shown)
+            self.assertEqual(s['mute'], mute)
+            self.assertEqual(s['active'], [[mute == 'on']])
 
     def test_volume_is_limited(self):
         self.receiver.command('PWON')

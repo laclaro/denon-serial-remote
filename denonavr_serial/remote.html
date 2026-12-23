@@ -98,7 +98,8 @@ function buttons(section, si) {
     e.style.gridColumn = `span ${b.span}`;
     e.dataset.key = `${si}.${bi}`;
     e.onclick = () => {
-      if (!b.confirm || confirm(b.label + '?')) send('/api/press', {section: si, button: bi}, e);
+      if (!b.confirm || confirm(b.label + '?')) send('/api/press',
+        {section: si, button: bi, active: e.getAttribute('aria-pressed') === 'true'}, e);
     };
     box.append(e);
   });

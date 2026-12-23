@@ -22,6 +22,9 @@
 #             Keys: power (on/standby), source, surround, mute (on/off),
 #             user (1/2/3, known once a user mode was selected).
 #             "*" matches anything.
+#   commands_active
+#             makes a toggle button: sent instead of "commands" while the
+#             button is highlighted. Needs "active".
 #   color     any CSS color for the highlight (optional)
 #   span      width in columns (default 1)
 #   confirm   true = ask before sending
@@ -34,19 +37,20 @@ title = "Denon AVR-3806"
 color = "#e0a030"
 
 [[section]]
-title = "Power"
 columns = 2
 
 [[section.button]]
-label = "On"
+label = "Power"
 commands = ["PWON"]
 active = { power = "on" }
+commands_active = ["PWSTANDBY"]
 color = "#3fa45b"
 
 [[section.button]]
-label = "Off"
-commands = ["PWSTANDBY"]
-active = { power = "standby" }
+label = "Mute"
+commands = ["MUON"]
+active = { mute = "on" }
+commands_active = ["MUOFF"]
 color = "#c8503c"
 
 [[section]]
