@@ -39,13 +39,14 @@ Requires Python 3.9 or newer.
 Start at boot
 ~~~~~~~~~~~~~
 
-``denonavr.service`` is a systemd unit. Adjust user, directory and options in it,
-then::
+``denonavr.service`` runs the server. ``denonavr-power.service`` turns the
+receiver on at boot and off at shutdown or reboot. Both expect the project in
+``/opt/denonavr_serial`` with a ``venv`` in it; the second one needs ``curl``::
 
-    sudo cp denonavr.service /etc/systemd/system/
+    sudo cp denonavr.service denonavr-power.service /etc/systemd/system/
     sudo systemctl daemon-reload
-    sudo systemctl enable --now denonavr
-    journalctl -u denonavr -f     # log
+    sudo systemctl enable --now denonavr denonavr-power
+    journalctl -u denonavr -u denonavr-power -f     # log
 
 Differences from a real network receiver:
 

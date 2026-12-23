@@ -6,10 +6,9 @@ After=network.target
 User=osmc
 # Access to the serial port
 SupplementaryGroups=dialout
-# The directory that contains the denonavr_serial folder
-WorkingDirectory=/home/osmc
-# If port 8080 is taken (e.g. by Kodi), add: --port 8090
-ExecStart=/usr/bin/python3 -m denonavr_serial.server --serial /dev/ttyUSB0
+WorkingDirectory=/opt/denonavr_serial
+# If you change the port (--port 8090), change it in denonavr-power.service too
+ExecStart=/opt/denonavr_serial/venv/bin/python3 -m denonavr_serial.server --serial /dev/ttyUSB0
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
