@@ -2,8 +2,8 @@
 Description=Turn Denon AVR on at boot and off at shutdown
 # "After" also means: at shutdown, this stops while the server still runs.
 # "Wants" instead of "Requires": restarting the server must not switch the AVR.
-Wants=denonavr.service
-After=denonavr.service
+Wants=denon-serial-remote.service
+After=denon-serial-remote.service
 
 [Service]
 Type=oneshot

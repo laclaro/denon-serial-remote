@@ -1,0 +1,30 @@
+[build-system]
+# 77 is the first version that accepts a plain SPDX license expression
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "denon-serial-remote"
+version = "0.0.1"
+description = "Web remote and HTTP API for Denon receivers with a serial port"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "laclaro" }]
+keywords = ["denon", "stereo", "receiver", "avr", "serial", "rs232"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+]
+# keep in sync with requirements.txt
+dependencies = [
+    "pyserial>=3.5",
+    "tomli>=2.0,<3; python_version < '3.11'",
+]
+
+[tool.setuptools]
+packages = ["denon_serial_remote"]
+
+[tool.setuptools.package-data]
+denon_serial_remote = ["remote.html", "remote.toml"]

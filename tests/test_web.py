@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from denonavr_serial.receiver import Receiver, UnsupportedCommand
-from denonavr_serial.web import (ConfigError, DEFAULT_CONFIG, WebRemote,
+from denon_serial_remote.receiver import Receiver, UnsupportedCommand
+from denon_serial_remote.web import (ConfigError, DEFAULT_CONFIG, WebRemote,
                                  parse_config)
 from tests.fake_receiver import FakeReceiver
 

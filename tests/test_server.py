@@ -4,9 +4,9 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from denonavr_serial.receiver import Receiver, db_to_volume, volume_to_db
-from denonavr_serial.server import Api, make_server
-from denonavr_serial.web import WebRemote
+from denon_serial_remote.receiver import Receiver, db_to_volume, volume_to_db
+from denon_serial_remote.server import Api, make_server
+from denon_serial_remote.web import WebRemote
 from tests.fake_receiver import FakeReceiver
 
 DIRECT = '/goform/formiPhoneAppDirect.xml?'
@@ -118,7 +118,7 @@ class ServerTest(unittest.TestCase):
         self.on()
         self.receiver.state()
         self.fake.ignore = True
-        with self.assertLogs('denonavr_serial.receiver', 'WARNING') as logs:
+        with self.assertLogs('denon_serial_remote.receiver', 'WARNING') as logs:
             self.get(DIRECT + 'SINOPE')
             self.get(DIRECT + 'SICD')          # already selected: no warning
         self.assertEqual(len(logs.output), 1)

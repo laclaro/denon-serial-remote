@@ -1,4 +1,4 @@
-# Denon AVR serial remote
+# denon-serial-remote
 
 Control older Denon AV receivers that only have a serial port (RS-232) from a
 web page, with `curl`, or from software made for network-enabled receivers.
@@ -7,7 +7,7 @@ web page, with `curl`, or from software made for network-enabled receivers.
 
 ```
 Browser ───────────┐
-                   ├─ HTTP ─► denonavr_serial.server ─ RS-232 ─► receiver
+                   ├─ HTTP ─► denon_serial_remote.server ─ RS-232 ─► receiver
 curl, home         │
 automation ────────┘
 ```
@@ -26,7 +26,7 @@ sent exactly as written in the config file, so another model usually only needs
 
 | Model | Config file | Status |
 |---|---|---|
-| AVR-3806 | `denonavr_serial/remote.toml` (default) | tested with a simulated receiver |
+| AVR-3806 | `denon_serial_remote/remote.toml` (default) | tested with a simulated receiver |
 | AVR-3805 | `examples/avr-3805.toml` | from Denon's document, not tested on a receiver |
 | AVR-4306 | `examples/avr-4306.toml` | from Denon's document, not tested on a receiver |
 
@@ -63,7 +63,7 @@ Requires Linux and Python 3.9 or newer.
 ```
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
-venv/bin/python -m denonavr_serial.server --serial /dev/ttyUSB0
+venv/bin/python -m denon_serial_remote.server --serial /dev/ttyUSB0
 ```
 
 Open `http://<address of this computer>:8080/`.
@@ -71,7 +71,7 @@ Open `http://<address of this computer>:8080/`.
 | Option | Meaning |
 |---|---|
 | `-s`, `--serial DEVICE` | serial port (default `/dev/ttyUSB0`) |
-| `-c`, `--config FILE` | config file (default `denonavr_serial/remote.toml`) |
+| `-c`, `--config FILE` | config file (default `denon_serial_remote/remote.toml`) |
 | `-p`, `--port PORT` | HTTP port, repeatable (default 8080 and 60006) |
 | `--host ADDRESS` | address to listen on (default: all) |
 | `-v`, `--verbose` | log the serial traffic |
@@ -84,7 +84,7 @@ UPnP description.
 ```
 venv/bin/python -m tests.fake_receiver
 # in a second terminal, with the port printed by the first:
-venv/bin/python -m denonavr_serial.server --serial /dev/pts/N
+venv/bin/python -m denon_serial_remote.server --serial /dev/pts/N
 ```
 
 ## Web remote
@@ -240,20 +240,25 @@ is not supported.
 
 | Unit | Purpose |
 |---|---|
-| `denonavr.service` | runs the server |
-| `denonavr-power.service` | turns the receiver on at boot, off at shutdown and reboot |
+| `denon-serial-remote.service` | runs the server |
+| `denon-serial-remote-power.service` | turns the receiver on at boot, off at shutdown and reboot |
 
-Both expect the project in `/opt/denonavr_serial` with a `venv` in it, and the
-user `osmc`. Adjust them if necessary. The second unit needs `curl`.
+Both expect the project in `/opt/denon-serial-remote` with a `venv` in it, and
+the user `osmc`. Adjust them if necessary. The second unit needs `curl`.
+
+The service reads its layout from `/etc/denon-serial-remote.toml`, so updating the program
+doesn't overwrite it. Start with a copy of the config file for your receiver:
 
 ```
-sudo cp denonavr.service denonavr-power.service /etc/systemd/system/
+cd /opt/denon-serial-remote
+sudo cp denon_serial_remote/remote.toml /etc/denon-serial-remote.toml
+sudo cp denon-serial-remote.service denon-serial-remote-power.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now denonavr denonavr-power
+sudo systemctl enable --now denon-serial-remote denon-serial-remote-power
 ```
 
-`denonavr-power` sends its commands through the server. Restarting `denonavr`
-doesn't switch the receiver; stopping `denonavr-power` turns it off.
+`denon-serial-remote-power` sends its commands through the server. Restarting `denon-serial-remote`
+doesn't switch the receiver; stopping `denon-serial-remote-power` turns it off.
 
 ## Security
 
@@ -265,13 +270,13 @@ control the receiver. Don't make the server reachable from the internet. With
 
 | Problem | Solution |
 |---|---|
-| `cannot listen on port 8080` | Another program, often Kodi, uses the port. Use `--port 8090`, and change it in `denonavr-power.service` too |
+| `cannot listen on port 8080` | Another program, often Kodi, uses the port. Use `--port 8090`, and change it in `denon-serial-remote-power.service` too |
 | `Permission denied` on the serial port | See [Hardware](#hardware) |
 | `no reply from receiver` | Check the cable type and the port |
 | A button does nothing | Run with `-v` and compare the command with the protocol document. Lines with `>` are sent, with `<` received |
 | Replies are missing or mixed up | Another program is using the serial port. Only the server may use it |
 
-Log of the services: `journalctl -u denonavr -u denonavr-power -f`
+Log of the services: `journalctl -u denon-serial-remote -u denon-serial-remote-power -f`
 
 ## Design
 
@@ -317,10 +322,18 @@ venv/bin/python -m unittest
 ```
 
 The tests use a simulated receiver (`tests/fake_receiver.py`) and need no
-hardware. Dependencies are listed in `requirements.txt` and `setup.py`; keep both
+hardware. Dependencies are listed in `requirements.txt` and `pyproject.toml`; keep both
 in sync.
+
+## Credits
+
+Inspired by [denonavr_serial](https://github.com/auchter/denonavr_serial) by Michael Auchter.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Based on
-[denonavr_serial](https://github.com/auchter/denonavr_serial) by Michael Auchter.
+Copyright (C) 2026 laclaro
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It comes without any warranty. See [LICENSE](LICENSE) for details.

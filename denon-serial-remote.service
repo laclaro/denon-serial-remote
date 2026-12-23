@@ -6,9 +6,9 @@ After=network.target
 User=osmc
 # Access to the serial port
 SupplementaryGroups=dialout
-WorkingDirectory=/opt/denonavr_serial
-# If you change the port (--port 8090), change it in denonavr-power.service too
-ExecStart=/opt/denonavr_serial/venv/bin/python3 -m denonavr_serial.server --serial /dev/ttyUSB0
+WorkingDirectory=/opt/denon-serial-remote
+# If you change the port (--port 8090), change it in denon-serial-remote-power.service too
+ExecStart=/opt/denon-serial-remote/venv/bin/python3 -m denon_serial_remote.server --serial /dev/ttyUSB0 --config /etc/denon-serial-remote.toml
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

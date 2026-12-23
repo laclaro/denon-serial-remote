@@ -1,6 +1,6 @@
 """HTTP side: imitates the web API of newer, network-enabled Denon receivers.
 
-    python3 -m denonavr_serial.server --serial /dev/ttyUSB0
+    python3 -m denon_serial_remote.server --serial /dev/ttyUSB0
 
 It also serves the web remote (see web.py) at /.
 """
@@ -339,7 +339,7 @@ def make_server(api, host, port):
 
 def main():
     p = argparse.ArgumentParser(
-        prog='python3 -m denonavr_serial.server',
+        prog='python3 -m denon_serial_remote.server',
         description='Web remote and HTTP API for Denon receivers with a '
                     'serial port.')
     p.add_argument('-s', '--serial', default='/dev/ttyUSB0', metavar='DEVICE',

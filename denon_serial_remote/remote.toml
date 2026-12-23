@@ -42,7 +42,7 @@ step = 1
 
 [[section]]
 title = "Surround"
-columns = 3
+columns = 4
 
 [[section.button]]
 label = "Cinema"
@@ -55,6 +55,12 @@ label = "Music"
 icon = "🎵"
 commands = ["MSDOLBY PL2", "PSMODE:MUSIC"]
 active = { surround = "*PL2* M" }
+
+[[section.button]]
+label = "Stereo"
+icon = "🔊"
+commands = ["MSSTEREO"]
+active = { surround = "STEREO" }
 
 [[section.button]]
 label = "5 Channel Stereo"
@@ -94,14 +100,14 @@ title = "Input"
 columns = 3
 
 [[section.button]]
+label = "TAPE"
+commands = ["SICDR/TAPE"]
+active = { source = "CDR/TAPE" }
+
+[[section.button]]
 label = "CD"
 commands = ["SICD"]
 active = { source = "CD" }
-
-[[section.button]]
-label = "DVD"
-commands = ["SIDVD"]
-active = { source = "DVD" }
 
 [[section.button]]
 label = "AUX/HDMI Kabel"
