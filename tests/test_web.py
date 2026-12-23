@@ -12,7 +12,7 @@ CONFIG = '''
 [[section]]
 [[section.button]]
 label = "Scene"
-commands = ["PWON", "SIDVD", "MSMOVIE"]
+commands = ["PWON", "SIDVD", "MSDOLBY PL2"]
 active = { source = "DVD", surround = "*PL2* C" }
 [[section]]
 type = "volume"
@@ -21,8 +21,11 @@ max = -20
 
 
 class ConfigTest(unittest.TestCase):
-    def test_default_config_is_valid(self):
-        parse_config(DEFAULT_CONFIG.read_text('utf-8'))
+    def test_shipped_configs_are_valid(self):
+        examples = Path(__file__).parents[1].glob('examples/*.toml')
+        for path in [DEFAULT_CONFIG, *examples]:
+            with self.subTest(path.name):
+                parse_config(path.read_text('utf-8'))
 
     def test_mistakes(self):
         button = '[[section]]\n[[section.button]]\nlabel = "x"\n'
@@ -33,9 +36,9 @@ class ConfigTest(unittest.TestCase):
                 ('[[section]]\ncolumns = "3"', 'columns'),
                 ('[[section]]\ntype = "volume"\nmax = 30', 'max'),
                 (button, 'commands'),
-                (button + 'commands = ["XX1"]', 'XX1'),
-                (button + 'commands = ["MSNOPE"]', 'NOPE'),
-                (button + 'commands = ["SINOPE"]', 'NOPE'),
+                (button + 'commands = ["MV"]', 'invalid command'),
+                ('[receiver]\nzone3 = "Z9"', 'zone3'),
+                ('[receiver]\ninputs = [1]', 'inputs'),
                 (button + 'commands = ["PWON"]\ncommands_active = ["PWON"]',
                  'active'),
                 (button + 'commands = ["PWON"]\nspan = 9', 'span'),
@@ -84,6 +87,15 @@ commands_active = ["MUOFF"]
             s = self.call('/api/press', section=0, button=0, active=shown)
             self.assertEqual(s['mute'], mute)
             self.assertEqual(s['active'], [[mute == 'on']])
+
+    def test_zone3_prefix(self):
+        self.path.write_text('[receiver]\nmodel = "AVR-3805"\nzone3 = "Z1"')
+        self.assertEqual(self.web.config()['title'], 'Denon AVR-3805')
+        self.receiver.command('PWON')
+        self.receiver.set_zone_power(3, True)
+        self.assertIn('Z1ON', self.fake.received)
+        self.assertTrue(self.receiver.state()['zones'][3]['power'])
+        self.assertNotIn('Z3?', self.fake.received)
 
     def test_volume_is_limited(self):
         self.receiver.command('PWON')

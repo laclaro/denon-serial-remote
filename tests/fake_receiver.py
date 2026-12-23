@@ -1,4 +1,4 @@
-"""Simulated AVR-3806 on a pseudo terminal, after Denon's protocol document.
+"""Simulated receiver on a pseudo terminal, after Denon's protocol documents.
 
 Run "python3 -m tests.fake_receiver" to try the server without hardware.
 """
@@ -18,12 +18,13 @@ class FakeReceiver:
         self.port = os.ttyname(self._slave)
         self.received = []
         self.silent = False
+        self.ignore = False   # answer queries only
         self.user = {n: ('CD', 'STEREO') for n in '123'}
         self.s = {'PW': 'STANDBY', 'ZM': 'ON', 'MV': '40', 'MU': 'OFF',
                   'SI': 'CD', 'MS': 'STEREO'}
         self.zones = {z: {'source': 'SOURCE', 'volume': '30', 'power': 'OFF',
                           'mute': 'OFF'}
-                      for z in ('Z2', 'Z3')}
+                      for z in ('Z1', 'Z2', 'Z3')}
         threading.Thread(target=self._loop, daemon=True).start()
 
     def emit(self, *lines):
@@ -42,6 +43,8 @@ class FakeReceiver:
     def _run(self, c):
         key, arg = c[:2], c[2:]
         if key != 'PW' and self.s['PW'] != 'ON':
+            return
+        if self.ignore and arg != '?':
             return
         if key in self.zones:
             z = self.zones[key]

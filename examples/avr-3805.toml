@@ -1,0 +1,113 @@
+# Web remote for the Denon AVR-3805. All settings are explained in README.md.
+#
+# Written from Denon's protocol document Ver. 4.0.
+# NOT tested on a real receiver.
+
+title = "Denon AVR-3805"
+
+[receiver]
+model = "AVR-3805"
+inputs = ["PHONO", "CD", "TUNER", "DVD", "VDP", "TV",
+          "DBS/SAT", "VCR-1", "VCR-2", "V.AUX", "CDR/TAPE1"]
+zone3 = "Z1"
+
+[[section]]
+columns = 2
+
+[[section.button]]
+label = "Power"
+commands = ["PWON"]
+active = { power = "on" }
+commands_active = ["PWSTANDBY"]
+color = "#3fa45b"
+
+[[section.button]]
+label = "Mute"
+commands = ["MUON"]
+active = { mute = "on" }
+commands_active = ["MUOFF"]
+color = "#c8503c"
+
+[[section]]
+title = "Volume"
+type = "volume"
+min = -70
+max = -15
+
+[[section]]
+title = "Surround"
+columns = 3
+
+[[section.button]]
+label = "Cinema"
+commands = ["MSDOLBY PL2", "PSMODE : CINEMA"]
+active = { surround = "*PL2* C" }
+
+[[section.button]]
+label = "Music"
+commands = ["MSDOLBY PL2", "PSMODE : MUSIC"]
+active = { surround = "*PL2* M" }
+
+[[section.button]]
+label = "7 Channel"
+commands = ["MS7CH STEREO"]
+active = { surround = "?CH STEREO" }
+
+[[section]]
+title = "Input"
+columns = 3
+
+[[section.button]]
+label = "PHONO"
+commands = ["SIPHONO"]
+active = { source = "PHONO" }
+
+[[section.button]]
+label = "CD"
+commands = ["SICD"]
+active = { source = "CD" }
+
+[[section.button]]
+label = "TUNER"
+commands = ["SITUNER"]
+active = { source = "TUNER" }
+
+[[section.button]]
+label = "DVD"
+commands = ["SIDVD"]
+active = { source = "DVD" }
+
+[[section.button]]
+label = "VDP"
+commands = ["SIVDP"]
+active = { source = "VDP" }
+
+[[section.button]]
+label = "TV"
+commands = ["SITV"]
+active = { source = "TV" }
+
+[[section.button]]
+label = "DBS/SAT"
+commands = ["SIDBS/SAT"]
+active = { source = "DBS/SAT" }
+
+[[section.button]]
+label = "VCR-1"
+commands = ["SIVCR-1"]
+active = { source = "VCR-1" }
+
+[[section.button]]
+label = "VCR-2"
+commands = ["SIVCR-2"]
+active = { source = "VCR-2" }
+
+[[section.button]]
+label = "V.AUX"
+commands = ["SIV.AUX"]
+active = { source = "V.AUX" }
+
+[[section.button]]
+label = "CDR/TAPE1"
+commands = ["SICDR/TAPE1"]
+active = { source = "CDR/TAPE1" }

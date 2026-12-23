@@ -13,8 +13,7 @@ try:
 except ImportError:   # Python < 3.11
     import tomli as tomllib
 
-from .receiver import (MODE_ALIASES, PL2_MODES, PREFIXES, Receiver,
-                       SURROUND_MODES, USER_MODE, UnsupportedCommand)
+from .receiver import UnsupportedCommand
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +21,9 @@ HERE = Path(__file__).parent
 DEFAULT_CONFIG = HERE / 'remote.toml'
 STATE_KEYS = {'power', 'source', 'surround', 'mute', 'user'}
 NUMBER = (int, float)
+# Inputs of the AVR-3806
+INPUTS = ['PHONO', 'CD', 'TUNER', 'DVD', 'VDP', 'TV', 'DBS', 'VCR-1',
+          'VCR-2', 'V.AUX', 'CDR/TAPE']
 
 
 class ConfigError(ValueError):
@@ -48,18 +50,6 @@ def _get(table, where, spec):
 def _check_command(cmd, where):
     if not isinstance(cmd, str) or not re.fullmatch(r'[\x20-\x7e]{3,40}', cmd):
         raise ConfigError('{}: invalid command {!r}'.format(where, cmd))
-    prefix, arg = cmd[:2], cmd[2:].strip()
-    if prefix not in PREFIXES:
-        raise ConfigError('{}: unknown command "{}"'.format(where, cmd))
-    if prefix == 'MS' and arg not in {*SURROUND_MODES, *PL2_MODES,
-                                      *MODE_ALIASES} \
-            and not USER_MODE.fullmatch(arg):
-        raise ConfigError('{}: unknown surround mode "{}"'.format(where, arg))
-    if prefix == 'SI':
-        try:
-            Receiver._source(arg)
-        except UnsupportedCommand as e:
-            raise ConfigError('{}: {}'.format(where, e))
 
 
 def parse_config(text):
@@ -67,9 +57,19 @@ def parse_config(text):
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(str(e))
-    config = _get(data, 'top level', {'title': (str, 'Denon AVR-3806'),
+    config = _get(data, 'top level', {'title': (str, ''),
+                                      'receiver': (dict, {}),
                                       'color': (str, '#e0a030'),
                                       'section': (list, [])})
+    r = _get(config['receiver'], 'receiver', {'model': (str, 'AVR-3806'),
+                                              'inputs': (list, INPUTS),
+                                              'zone3': (str, 'Z3')})
+    if not all(isinstance(x, str) for x in r['inputs']):
+        raise ConfigError('receiver: inputs must be a list of texts')
+    if not re.fullmatch(r'Z[13]', r['zone3']):
+        raise ConfigError('receiver: zone3 must be "Z3" or "Z1"')
+    config['receiver'] = r
+    config['title'] = config['title'] or 'Denon ' + r['model']
     sections = []
     for i, raw in enumerate(config.pop('section'), 1):
         where = 'section {}'.format(i)
@@ -130,7 +130,11 @@ class WebRemote:
         self.error = ''
         self._lock = threading.Lock()
         self._text = self.path.read_text('utf-8')
-        self._config = parse_config(self._text)
+        self._load(self._text)
+
+    def _load(self, text):
+        self._config = parse_config(text)
+        self.receiver.zones = {2: 'Z2', 3: self._config['receiver']['zone3']}
 
     def config(self):
         """Return the config, reloaded if the file changed."""
@@ -140,7 +144,7 @@ class WebRemote:
                 if text != self._text:
                     self._text = text
                     self.error = ''
-                    self._config = parse_config(text)
+                    self._load(text)
                     log.info('reloaded %s', self.path)
             except (OSError, ValueError) as e:
                 error = '{}: {}'.format(self.path.name, e)
@@ -213,7 +217,8 @@ class WebRemote:
         s = self.receiver.state()
         main = s['zones'][1]
         now = {'power': 'on' if main['power'] else 'standby',
-               'source': main['source'], 'surround': s['surround'], 'user': s['user'],
+               'source': main['source'], 'surround': s['surround'],
+               'user': s['user'],
                'mute': 'on' if main['mute'] else 'off'}
 
         def active(button):

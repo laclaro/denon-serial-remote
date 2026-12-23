@@ -1,40 +1,20 @@
-# Layout of the web remote. Changes show up in the browser a few seconds after
-# saving; if there is a mistake, the page shows it and keeps the old layout.
+# Web remote for the Denon AVR-3806. All settings are explained in README.md.
 #
-# [[section]]   title     heading (optional)
-#               columns   buttons per row (default 3)
+# Changes show up in the browser a few seconds after saving. If there is a
+# mistake, the page shows it and keeps the old layout.
 #
-# [[section.button]]
-#   label     text on the button
-#   icon      emoji or symbol above the text (optional)
-#   commands  what to send, in order:
-#               PWON  PWSTANDBY            power on / standby
-#               MSMOVIE  MSMUSIC  MSGAME   Pro Logic II Cinema / Music / Game
-#               MS7CH STEREO  MSSTEREO  MSDIRECT  MSPURE DIRECT ...
-#               MSUSER1  MSUSER2  MSUSER3  recall a USER MODE button
-#               MSUSER1 MEMORY ...         store current settings there
-#               SICD  SIDVD  SITV ...      input (PHONO CD TUNER DVD VDP TV
-#                                          DBS VCR-1 VCR-2 V.AUX CDR/TAPE)
-#               MV45                       volume, 80 = 0 dB, so 45 = -35 dB
-#               MUON  MUOFF                mute
-#               Z2ON  Z2OFF  Z2TUNER  Z240 zone 2 (zone 3: Z3...)
-#   active    highlight the button while the receiver is in this state.
-#             Keys: power (on/standby), source, surround, mute (on/off),
-#             user (1/2/3, known once a user mode was selected).
-#             "*" matches anything.
-#   commands_active
-#             makes a toggle button: sent instead of "commands" while the
-#             button is highlighted. Needs "active".
-#   color     any CSS color for the highlight (optional)
-#   span      width in columns (default 1)
-#   confirm   true = ask before sending
-#
-# A section with  type = "volume"  shows a slider instead of buttons.
-#   min, max  limits in dB (this page can't go above max)
-#   step      dB per press of - and +
+# Commands are sent exactly as written; see Denon's protocol document for the
+# receiver. The receiver ignores commands it doesn't know.
 
 title = "Denon AVR-3806"
 color = "#e0a030"
+
+# Only used by the HTTP API, for example by Home Assistant
+[receiver]
+model = "AVR-3806"
+inputs = ["PHONO", "CD", "TUNER", "DVD", "VDP", "TV", "DBS", "VCR-1", "VCR-2",
+          "V.AUX", "CDR/TAPE"]
+zone3 = "Z3"     # serial prefix of zone 3
 
 [[section]]
 columns = 2
@@ -67,13 +47,13 @@ columns = 3
 [[section.button]]
 label = "Cinema"
 icon = "🎬"
-commands = ["MSMOVIE"]
+commands = ["MSDOLBY PL2", "PSMODE:CINEMA"]
 active = { surround = "*PL2* C" }
 
 [[section.button]]
 label = "Music"
 icon = "🎵"
-commands = ["MSMUSIC"]
+commands = ["MSDOLBY PL2", "PSMODE:MUSIC"]
 active = { surround = "*PL2* M" }
 
 [[section.button]]
@@ -136,4 +116,4 @@ active = { source = "V.AUX" }
 #
 # [[section.button]]
 # label = "Movie night"
-# commands = ["PWON", "SIDVD", "MSMOVIE", "MV45"]
+# commands = ["PWON", "SIDVD", "MSSTEREO", "MV45"]

@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 from denonavr_serial.receiver import Receiver, db_to_volume, volume_to_db
 from denonavr_serial.server import Api, make_server
+from denonavr_serial.web import WebRemote
 from tests.fake_receiver import FakeReceiver
 
 DIRECT = '/goform/formiPhoneAppDirect.xml?'
@@ -19,7 +20,8 @@ class ServerTest(unittest.TestCase):
         self.receiver.WAKEUP = self.receiver.SETTLE = 0.05
         self.receiver.USER_SETTLE = 0.05
         self.receiver.REPLY_TIMEOUT = 0.3
-        self.server = make_server(Api(self.receiver), '127.0.0.1', 0)
+        self.server = make_server(Api(WebRemote(self.receiver)),
+                                  '127.0.0.1', 0)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.receiver.close)
         self.addCleanup(self.server.server_close)
@@ -59,9 +61,10 @@ class ServerTest(unittest.TestCase):
 
     def test_surround_modes(self):
         self.on()
-        for cmd, expected in [('MSMOVIE', 'DOLBY PL2 C'),
-                              ('MSMUSIC', 'DOLBY PL2 M'),
-                              ('MSMCH%20STEREO', '7CH STEREO'),
+        for cmd, expected in [('MSDOLBY%20PL2', 'DOLBY PL2 C'),
+                              ('PSMODE:MUSIC', 'DOLBY PL2 M'),
+                              ('PSMODE:CINEMA', 'DOLBY PL2 C'),
+                              ('MS7CH%20STEREO', '7CH STEREO'),
                               ('MSPURE%20DIRECT', 'PURE DIRECT')]:
             self.get(DIRECT + cmd)
             self.assertEqual(self.fake.s['MS'], expected)
@@ -74,7 +77,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.status('MasterVolume'), '-35.5')
         self.get('/goform/formiPhoneAppMute.xml?1+MuteOn')
         self.assertEqual(self.status('Mute'), 'on')
-        self.get(DIRECT + 'SISAT/CBL')
+        self.get(DIRECT + 'SIDBS')
         self.assertEqual(self.status('InputFuncSelect'), 'DBS')
 
     def test_zone3(self):
@@ -92,7 +95,7 @@ class ServerTest(unittest.TestCase):
     def test_user_modes(self):
         self.on()
         self.get(DIRECT + 'SIDVD')
-        self.get(DIRECT + 'MSMOVIE')
+        self.get(DIRECT + 'MSDOLBY%20PL2')
         self.get(DIRECT + 'MSUSER2%20MEMORY')
         self.get(DIRECT + 'MSUSER1')
         self.assertEqual(self.status('InputFuncSelect'), 'CD')
@@ -102,8 +105,24 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.status('InputFuncSelect'), 'DVD')
         self.assertEqual(self.status('selectSurround'), 'DOLBY PL2 C')
         self.fake.emit('MSUSER0')
-        self.assertEqual(self.code(DIRECT + 'MSUSER4'), 400)
+        self.get(DIRECT + 'PWON')
         self.assertEqual(self.receiver.state()['user'], '0')
+
+    def test_commands_are_sent_unchanged(self):
+        self.on()
+        for cmd in ('PSMODE : MUSIC', 'SIAUXNET', 'MSMOVIE', 'NS9A'):
+            self.get(DIRECT + cmd.replace(' ', '%20'))
+            self.assertIn(cmd, self.fake.received)
+
+    def test_ignored_command_is_logged(self):
+        self.on()
+        self.receiver.state()
+        self.fake.ignore = True
+        with self.assertLogs('denonavr_serial.receiver', 'WARNING') as logs:
+            self.get(DIRECT + 'SINOPE')
+            self.get(DIRECT + 'SICD')          # already selected: no warning
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn('SINOPE had no effect', logs.output[0])
 
     def test_index_put(self):
         self.get('/MainZone/index.put.asp?cmd0=PutZone_OnOff/ON')
@@ -133,9 +152,9 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.status('MasterVolume'), '-30.0')
 
     def test_errors(self):
-        self.assertEqual(self.code(DIRECT + 'MSMOVIE'), 400)     # standby
+        self.assertEqual(self.code(DIRECT + 'MSSTEREO'), 400)     # standby
         self.on()
-        for bad in ('SINOPE', 'MSNOPE', 'NS9A', 'Z2NOPE', 'MV40%0DPWSTANDBY'):
+        for bad in ('', 'MV', 'MV40%0DPWSTANDBY', 'MV%C3%A4'):
             self.assertEqual(self.code(DIRECT + bad), 400, bad)
         for bad in ('99', 'nan', 'x'):
             self.assertEqual(

@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .receiver import (Receiver, ReceiverError, SOURCES, UnsupportedCommand)
+from .receiver import Receiver, ReceiverError, UnsupportedCommand
 from .web import DEFAULT_CONFIG, WebRemote
 
 log = logging.getLogger(__name__)
@@ -51,27 +51,39 @@ def volume_text(db):
 class Api:
     """Maps API requests to receiver calls. Independent of the web server."""
 
-    def __init__(self, receiver, name='Denon AVR-3806', web=None):
-        self.receiver = receiver
+    def __init__(self, web):
         self.web = web
-        self.name = name
+        self.receiver = web.receiver
+
+    @property
+    def name(self):
+        return self.web.config()['title']
+
+    @property
+    def model(self):
+        return self.web.config()['receiver']['model']
+
+    @property
+    def inputs(self):
+        return self.web.config()['receiver']['inputs']
 
     # -- documents ----------------------------------------------------------
 
     def status(self, zone):
         s = self.receiver.state()
         z = s['zones'][zone]
+        inputs = self.inputs
         doc = element(
             'item',
             value('FriendlyName', self.name),
             value('Power', 'ON' if s['power'] else 'STANDBY'),
             value('ZonePower', on_off(z['power'])),
             value('RenameZone', ZONE_NAMES[zone]),
-            value('ModelId', 'AVR-3806'),
-            element('InputFuncList', *[element('value', x) for x in SOURCES]),
+            value('ModelId', self.model),
+            element('InputFuncList', *[element('value', x) for x in inputs]),
             element('RenameSource',
-                    *[element('value', element('value', x)) for x in SOURCES]),
-            element('SourceDelete', *[element('value', 'USE') for _ in SOURCES]),
+                    *[element('value', element('value', x)) for x in inputs]),
+            element('SourceDelete', *[element('value', 'USE') for _ in inputs]),
             value('InputFuncSelect', self._source(s, zone)),
             value('VolumeDisplay', 'Absolute'),
             value('MasterVolume', volume_text(z['volume'])),
@@ -92,12 +104,12 @@ class Api:
                       element('CommApiVers', '0301'),
                       element('BrandCode', '0'),
                       element('CategoryName', 'AV RECEIVER'),
-                      element('ManualModelName', 'AVR-3806'),
-                      element('ModelName', 'AVR-3806'),
+                      element('ManualModelName', self.model),
+                      element('ModelName', self.model),
                       element('DeviceZones', '3'))
         for no in range(3):
             sources = [element('Source', element('FuncName', x),
-                               element('DefaultName', x)) for x in SOURCES]
+                               element('DefaultName', x)) for x in self.inputs]
             doc.append(element(
                 'DeviceZoneCapabilities',
                 element('Zone', element('No', no)),
@@ -113,8 +125,9 @@ class Api:
                             'urn:schemas-upnp-org:device:MediaRenderer:1'),
                     element('friendlyName', self.name),
                     element('manufacturer', 'Denon'),
-                    element('modelName', 'AVR-3806'),
-                    element('serialNumber', 'AVR3806-SERIAL-BRIDGE')),
+                    element('modelName', self.model),
+                    element('serialNumber',
+                            self.model.replace('-', '') + '-SERIAL-BRIDGE')),
             xmlns='urn:schemas-upnp-org:device-1-0')
 
     # -- AppCommand.xml -----------------------------------------------------
@@ -195,8 +208,8 @@ class Api:
                 if re.fullmatch(r'cmd\d+', k)]
         if zone is None or not cmds:
             raise UnsupportedCommand('missing cmd0 or unknown ZoneName')
-        volume, source = ('MV', 'SI') if zone == 1 else ('Z%d' % zone,) * 2
         r = self.receiver
+        volume, source = ('MV', 'SI') if zone == 1 else (r.zones[zone],) * 2
         for cmd in cmds:
             name, _, arg = cmd.partition('/')
             if name.startswith('aspMainZone_WebUpdateStatus'):
@@ -234,10 +247,9 @@ class Api:
 
         A response is an Element, a text or a tuple (content type, bytes).
         """
-        if self.web:
-            response = self.web.handle(method, path, body)
-            if response is not None:
-                return response
+        response = self.web.handle(method, path, body)
+        if response is not None:
+            return response
         if path == '/goform/AppCommand.xml' and method == 'POST':
             return self.app_command(body)
         if path == '/MainZone/index.put.asp':
@@ -328,30 +340,27 @@ def make_server(api, host, port):
 def main():
     p = argparse.ArgumentParser(
         prog='python3 -m denonavr_serial.server',
-        description='Control a Denon AVR-3806 through the HTTP API of newer '
-                    'Denon receivers.')
+        description='Web remote and HTTP API for Denon receivers with a '
+                    'serial port.')
     p.add_argument('-s', '--serial', default='/dev/ttyUSB0', metavar='DEVICE',
                    help='serial port (default: %(default)s)')
     p.add_argument('--host', default='0.0.0.0',
                    help='address to listen on (default: all interfaces)')
     p.add_argument('-p', '--port', type=int, action='append',
                    help='HTTP port, repeatable (default: 8080 and 60006)')
-    p.add_argument('--name', default='Denon AVR-3806',
-                   help='name shown to clients (default: %(default)s)')
     p.add_argument('-c', '--config', default=DEFAULT_CONFIG, metavar='FILE',
-                   help='layout of the web remote (default: %(default)s)')
+                   help='receiver and layout of the web remote (default: %(default)s)')
     p.add_argument('-v', '--verbose', action='store_true',
                    help='log the serial traffic')
     args = p.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format='%(asctime)s %(levelname)s %(message)s')
 
-    receiver = Receiver(args.serial)
     try:
-        web = WebRemote(receiver, args.config)
+        web = WebRemote(Receiver(args.serial), args.config)
     except (OSError, ValueError) as e:
         p.exit(1, 'cannot load {}: {}\n'.format(args.config, e))
-    api = Api(receiver, args.name, web)
+    api = Api(web)
     servers = []
     for port in args.port or DEFAULT_PORTS:
         try:
