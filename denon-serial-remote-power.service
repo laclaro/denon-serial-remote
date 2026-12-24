@@ -8,7 +8,7 @@ After=denon-serial-remote.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-Environment=API=http://127.0.0.1:8080/goform/formiPhoneAppDirect.xml
+Environment=API=http://127.0.0.1:8090/goform/formiPhoneAppDirect.xml
 # Retries until the server and the USB adapter are ready. The "-" keeps the
 # unit active after a failure, so that the AVR is still turned off at shutdown.
 ExecStart=-/usr/bin/curl -sS --fail --max-time 10 --retry 15 --retry-delay 2 --retry-connrefused ${API}?PWON

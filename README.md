@@ -26,7 +26,7 @@ sent exactly as written in the config file, so another model usually only needs
 
 | Model | Config file | Status |
 |---|---|---|
-| AVR-3806 | `denon_serial_remote/remote.toml` (default) | tested with a simulated receiver |
+| AVR-3806 | `examples/avr-3806.toml` | tested with a simulated receiver |
 | AVR-3805 | `examples/avr-3805.toml` | from Denon's document, not tested on a receiver |
 | AVR-4306 | `examples/avr-4306.toml` | from Denon's document, not tested on a receiver |
 
@@ -63,15 +63,16 @@ Requires Linux and Python 3.9 or newer.
 ```
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
-venv/bin/python -m denon_serial_remote.server --serial /dev/ttyUSB0
+venv/bin/python -m denon_serial_remote.server --serial /dev/ttyUSB0 --config examples/avr-3806.toml
 ```
 
-Open `http://<address of this computer>:8080/`.
+Use the config file for your receiver from `examples/`. Open
+`http://<address of this computer>:8080/`.
 
 | Option | Meaning |
 |---|---|
 | `-s`, `--serial DEVICE` | serial port (default `/dev/ttyUSB0`) |
-| `-c`, `--config FILE` | config file (default `denon_serial_remote/remote.toml`) |
+| `-c`, `--config FILE` | config file (required) |
 | `-p`, `--port PORT` | HTTP port, repeatable (default 8080 and 60006) |
 | `--host ADDRESS` | address to listen on (default: all) |
 | `-v`, `--verbose` | log the serial traffic |
@@ -84,15 +85,15 @@ UPnP description.
 ```
 venv/bin/python -m tests.fake_receiver
 # in a second terminal, with the port printed by the first:
-venv/bin/python -m denon_serial_remote.server --serial /dev/pts/N
+venv/bin/python -m denon_serial_remote.server --serial /dev/pts/N --config examples/avr-3806.toml
 ```
 
 ## Web remote
 
 Everything on the page is defined in a [TOML](https://toml.io) file. Open pages
 update a few seconds after you save it. If there is a mistake, the page shows it
-and keeps the old layout. To keep your layout separate from the program, copy
-the file and use `--config`.
+and keeps the old layout. To make your own layout, copy
+a file from `examples/` and pass it with `--config`.
 
 ```toml
 title = "Living room"
@@ -246,12 +247,16 @@ is not supported.
 Both expect the project in `/opt/denon-serial-remote` with a `venv` in it, and
 the user `osmc`. Adjust them if necessary. The second unit needs `curl`.
 
+The service uses port 8090, because Kodi often occupies 8080. The web remote is
+then at `http://<address of this computer>:8090/`. To change the port, edit both
+units.
+
 The service reads its layout from `/etc/denon-serial-remote.toml`, so updating the program
 doesn't overwrite it. Start with a copy of the config file for your receiver:
 
 ```
 cd /opt/denon-serial-remote
-sudo cp denon_serial_remote/remote.toml /etc/denon-serial-remote.toml
+sudo cp examples/avr-3806.toml /etc/denon-serial-remote.toml
 sudo cp denon-serial-remote.service denon-serial-remote-power.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now denon-serial-remote denon-serial-remote-power
@@ -270,7 +275,7 @@ control the receiver. Don't make the server reachable from the internet. With
 
 | Problem | Solution |
 |---|---|
-| `cannot listen on port 8080` | Another program, often Kodi, uses the port. Use `--port 8090`, and change it in `denon-serial-remote-power.service` too |
+| `cannot listen on port 8080` | Another program, often Kodi, uses the port. Use `--port 8090` |
 | `Permission denied` on the serial port | See [Hardware](#hardware) |
 | `no reply from receiver` | Check the cable type and the port |
 | A button does nothing | Run with `-v` and compare the command with the protocol document. Lines with `>` are sent, with `<` received |

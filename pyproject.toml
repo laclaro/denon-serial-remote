@@ -27,4 +27,4 @@ dependencies = [
 packages = ["denon_serial_remote"]
 
 [tool.setuptools.package-data]
-denon_serial_remote = ["remote.html", "remote.toml"]
+denon_serial_remote = ["remote.html"]

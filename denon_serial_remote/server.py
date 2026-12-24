@@ -1,12 +1,13 @@
 """HTTP side: imitates the web API of newer, network-enabled Denon receivers.
 
-    python3 -m denon_serial_remote.server --serial /dev/ttyUSB0
+    python3 -m denon_serial_remote.server --config examples/avr-3806.toml
 
 It also serves the web remote (see web.py) at /.
 """
 
 import argparse
 import logging
+import math
 import re
 import threading
 import xml.etree.ElementTree as ET
@@ -14,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .receiver import Receiver, ReceiverError, UnsupportedCommand
-from .web import DEFAULT_CONFIG, WebRemote
+from .web import WebRemote
 
 log = logging.getLogger(__name__)
 
@@ -236,9 +237,12 @@ class Api:
     @staticmethod
     def _db(text):
         try:
-            return float(text)
+            db = float(text)
         except ValueError:
+            db = math.nan
+        if not math.isfinite(db):   # float() also accepts "nan" and "inf"
             raise UnsupportedCommand('not a volume: ' + text)
+        return db
 
     # -- routing ------------------------------------------------------------
 
@@ -348,8 +352,9 @@ def main():
                    help='address to listen on (default: all interfaces)')
     p.add_argument('-p', '--port', type=int, action='append',
                    help='HTTP port, repeatable (default: 8080 and 60006)')
-    p.add_argument('-c', '--config', default=DEFAULT_CONFIG, metavar='FILE',
-                   help='receiver and layout of the web remote (default: %(default)s)')
+    p.add_argument('-c', '--config', required=True, metavar='FILE',
+                   help='receiver and layout of the web remote, '
+                        'see examples/ (required)')
     p.add_argument('-v', '--verbose', action='store_true',
                    help='log the serial traffic')
     args = p.parse_args()

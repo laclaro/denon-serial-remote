@@ -73,7 +73,7 @@ title = "User mode"
 columns = 3
 
 [[section.button]]
-label = "Kassette"
+label = "Tape"
 commands = ["MSUSER1"]
 active = { user = "1" }
 
@@ -83,7 +83,7 @@ commands = ["MSUSER2"]
 active = { user = "2" }
 
 [[section.button]]
-label = "Vero/TV"
+label = "OSMC/TV"
 commands = ["MSUSER3"]
 active = { user = "3" }
 
@@ -110,7 +110,7 @@ commands = ["SICD"]
 active = { source = "CD" }
 
 [[section.button]]
-label = "AUX/HDMI Kabel"
+label = "AUX/HDMI Cable"
 commands = ["SIV.AUX"]
 active = { source = "V.AUX" }
 

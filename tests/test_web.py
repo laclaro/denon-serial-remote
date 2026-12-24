@@ -4,8 +4,7 @@ import unittest
 from pathlib import Path
 
 from denon_serial_remote.receiver import Receiver, UnsupportedCommand
-from denon_serial_remote.web import (ConfigError, DEFAULT_CONFIG, WebRemote,
-                                 parse_config)
+from denon_serial_remote.web import ConfigError, WebRemote, parse_config
 from tests.fake_receiver import FakeReceiver
 
 CONFIG = '''
@@ -22,8 +21,9 @@ max = -20
 
 class ConfigTest(unittest.TestCase):
     def test_shipped_configs_are_valid(self):
-        examples = Path(__file__).parents[1].glob('examples/*.toml')
-        for path in [DEFAULT_CONFIG, *examples]:
+        examples = list(Path(__file__).parents[1].glob('examples/*.toml'))
+        self.assertTrue(examples)
+        for path in examples:
             with self.subTest(path.name):
                 parse_config(path.read_text('utf-8'))
 
@@ -118,6 +118,12 @@ commands_active = ["MUOFF"]
         self.assertIn('remote.toml', self.web.state()['error'])
         self.path.write_text('title = "New"')
         self.assertEqual(self.web.config()['title'], 'New')
+        self.assertEqual(self.web.state()['error'], '')
+
+    def test_error_disappears_when_the_same_file_returns(self):
+        self.path.unlink()
+        self.assertIn('remote.toml', self.web.state()['error'])
+        self.path.write_text(CONFIG)
         self.assertEqual(self.web.state()['error'], '')
 
 

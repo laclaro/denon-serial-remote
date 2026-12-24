@@ -1,1 +1,1 @@
-"""Web remote and HTTP API for the Denon AVR-3806."""
+"""Web remote and HTTP API for Denon receivers with a serial port."""

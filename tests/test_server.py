@@ -3,12 +3,14 @@ import unittest
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from denon_serial_remote.receiver import Receiver, db_to_volume, volume_to_db
 from denon_serial_remote.server import Api, make_server
 from denon_serial_remote.web import WebRemote
 from tests.fake_receiver import FakeReceiver
 
+CONFIG = Path(__file__).parents[1] / 'examples/avr-3806.toml'
 DIRECT = '/goform/formiPhoneAppDirect.xml?'
 STATUS = '/goform/formMainZone_MainZoneXmlStatus.xml'
 
@@ -20,7 +22,7 @@ class ServerTest(unittest.TestCase):
         self.receiver.WAKEUP = self.receiver.SETTLE = 0.05
         self.receiver.USER_SETTLE = 0.05
         self.receiver.REPLY_TIMEOUT = 0.3
-        self.server = make_server(Api(WebRemote(self.receiver)),
+        self.server = make_server(Api(WebRemote(self.receiver, CONFIG)),
                                   '127.0.0.1', 0)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.receiver.close)
@@ -159,6 +161,8 @@ class ServerTest(unittest.TestCase):
         for bad in ('99', 'nan', 'x'):
             self.assertEqual(
                 self.code('/goform/formiPhoneAppVolume.xml?1+' + bad), 400)
+        self.assertEqual(
+            self.code('/goform/formiPhoneAppVolume.xml?2+nan'), 400)
         self.assertEqual(self.code('/goform/AppCommand.xml', b'<tx>'), 400)
         self.assertEqual(self.code('/nope'), 404)
 

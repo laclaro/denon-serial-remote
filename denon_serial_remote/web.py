@@ -18,7 +18,6 @@ from .receiver import UnsupportedCommand
 log = logging.getLogger(__name__)
 
 HERE = Path(__file__).parent
-DEFAULT_CONFIG = HERE / 'remote.toml'
 STATE_KEYS = {'power', 'source', 'surround', 'mute', 'user'}
 NUMBER = (int, float)
 # Inputs of the AVR-3806
@@ -124,7 +123,7 @@ def _button(raw, where, section):
 
 
 class WebRemote:
-    def __init__(self, receiver, path=DEFAULT_CONFIG):
+    def __init__(self, receiver, path):
         self.receiver = receiver
         self.path = Path(path)
         self.error = ''
@@ -142,15 +141,17 @@ class WebRemote:
             try:
                 text = self.path.read_text('utf-8')
                 if text != self._text:
+                    self._load(text)
                     self._text = text
                     self.error = ''
-                    self._load(text)
                     log.info('reloaded %s', self.path)
             except (OSError, ValueError) as e:
                 error = '{}: {}'.format(self.path.name, e)
                 if error != self.error:
                     log.error('%s', error)
                 self.error = error
+                # Load again next time, even if the old text comes back
+                self._text = None
             return self._config
 
     def handle(self, method, path, body):
