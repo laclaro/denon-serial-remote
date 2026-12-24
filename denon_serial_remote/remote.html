@@ -98,7 +98,7 @@ function buttons(section, si) {
     e.style.gridColumn = `span ${b.span}`;
     e.dataset.key = `${si}.${bi}`;
     e.onclick = () => {
-      if (!b.confirm || confirm(b.label + '?')) send('/api/press',
+      if (!b.confirm || confirm(b.label + '?')) send('api/press',
         {section: si, button: bi, active: e.getAttribute('aria-pressed') === 'true'}, e);
     };
     box.append(e);
@@ -119,7 +119,7 @@ function volume(section, si) {
     label(+slider.value);
     timer = setTimeout(async () => {
       const wanted = slider.value;
-      await send('/api/volume', {section: si, db: +wanted}, out);
+      await send('api/volume', {section: si, db: +wanted}, out);
       if (slider.value === wanted) held = false;
       update();
     }, 200);
@@ -144,7 +144,7 @@ function volume(section, si) {
 }
 
 async function loadConfig() {
-  config = await call('/api/config');
+  config = await call('api/config');
   document.title = $('title').textContent = config.title;
   document.documentElement.style.setProperty('--accent', config.color);
   $('main').replaceChildren(...config.sections.map((s, i) => {
@@ -175,7 +175,7 @@ async function poll() {
     const started = serial;
     try {
       if (!config) await loadConfig();
-      const s = await call('/api/state');
+      const s = await call('api/state');
       // Ignore the answer if a button was pressed in the meantime.
       if (started === serial) await show(s);
       if (offline) { offline = false; if (!s.error) message(''); }

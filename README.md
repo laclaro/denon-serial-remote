@@ -265,6 +265,28 @@ sudo systemctl enable --now denon-serial-remote denon-serial-remote-power
 `denon-serial-remote-power` sends its commands through the server. Restarting `denon-serial-remote`
 doesn't switch the receiver; stopping `denon-serial-remote-power` turns it off.
 
+### Behind nginx
+
+To reach the server at `http://<address of this computer>/denon/`, add this to
+the `server { }` block of your nginx site:
+
+```nginx
+location = /denon {
+    return 301 /denon/;
+}
+
+location /denon/ {
+    proxy_pass http://127.0.0.1:8090/;
+}
+```
+
+Both slashes at the end matter: with them, nginx removes `/denon` before it
+passes the request on. Then run `sudo nginx -t && sudo systemctl reload nginx`.
+
+The HTTP API is then also available below `/denon/goform/`. Port 8090 stays
+reachable directly, unless you add `--host 127.0.0.1` to `ExecStart` in
+`denon-serial-remote.service`.
+
 ## Security
 
 There is no password, as on the original receivers. Everyone in your network can
